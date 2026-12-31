@@ -73,6 +73,9 @@ def init_db():
             telefono TEXT,
             empresa TEXT,
             nif TEXT,
+            direccion TEXT,
+            lat REAL,
+            lng REAL,
             notas TEXT,
             creado TEXT DEFAULT CURRENT_DATE
         )
@@ -84,6 +87,9 @@ def init_db():
             telefono TEXT,
             empresa TEXT,
             nif TEXT,
+            direccion TEXT,
+            lat DOUBLE PRECISION,
+            lng DOUBLE PRECISION,
             notas TEXT,
             creado TEXT DEFAULT CURRENT_DATE
         )
@@ -319,24 +325,42 @@ def index():
     importe_total = cur.fetchone()[0]
     cur.execute("SELECT estado, COUNT(*) as n, COALESCE(SUM(importe),0) as total FROM ventas GROUP BY estado")
     por_estado = cur.fetchall()
+    cur.execute("""
+        SELECT c.nombre, COUNT(v.id) AS n, COALESCE(SUM(v.importe),0) AS total
+        FROM clientes c JOIN ventas v ON v.cliente_id = c.id
+        GROUP BY c.id ORDER BY total DESC LIMIT 5
+    """)
+    top_clientes = cur.fetchall()
     conn.close()
     return render_template("index.html",
                            total_clientes=total_clientes,
                            total_ventas=total_ventas,
                            importe_total=importe_total,
-                           por_estado=por_estado)
+                           por_estado=por_estado,
+                           top_clientes=top_clientes)
 
 # ---------- INFORME ----------
 @app.route("/informe")
 @login_required
 def informe():
+    desde = request.args.get("desde", "").strip()
+    hasta = request.args.get("hasta", "").strip()
+    sql = """
+        SELECT v.*, c.nombre AS cliente FROM ventas v
+        JOIN clientes c ON c.id = v.cliente_id
+        WHERE 1=1
+    """
+    params = []
+    if desde:
+        sql += f" AND v.fecha >= {qmark()}"
+        params.append(desde)
+    if hasta:
+        sql += f" AND v.fecha <= {qmark()}"
+        params.append(hasta)
+    sql += " ORDER BY v.fecha DESC, v.id DESC"
     conn = get_db()
     cur = conn.cursor()
-    cur.execute("""
-        SELECT v.*, c.nombre AS cliente
-        FROM ventas v JOIN clientes c ON c.id = v.cliente_id
-        ORDER BY v.fecha DESC, v.id DESC
-    """)
+    cur.execute(sql, tuple(params))
     ventas = cur.fetchall()
     cur.execute("""
         SELECT c.nombre, COUNT(v.id) AS n, COALESCE(SUM(v.importe),0) AS total
@@ -345,7 +369,31 @@ def informe():
     """)
     por_cliente = cur.fetchall()
     conn.close()
-    return render_template("informe.html", ventas=ventas, por_cliente=por_cliente)
+    return render_template("informe.html", ventas=ventas, por_cliente=por_cliente,
+                           desde=desde, hasta=hasta)
+
+@app.route("/informe/export.csv")
+@login_required
+def informe_export_csv():
+    conn = get_db()
+    cur = conn.cursor()
+    cur.execute("""
+        SELECT v.fecha, c.nombre AS cliente, v.concepto, v.importe, v.estado
+        FROM ventas v JOIN clientes c ON c.id = v.cliente_id
+        ORDER BY v.fecha DESC, v.id DESC
+    """)
+    rows = cur.fetchall()
+    conn.close()
+    si = StringIO()
+    si.write("\ufeff")
+    cw = csv.writer(si)
+    cw.writerow(["Fecha", "Cliente", "Concepto", "Importe", "Estado"])
+    for r in rows:
+        cw.writerow([r["fecha"], r["cliente"], r["concepto"], r["importe"], r["estado"]])
+    out = make_response(si.getvalue())
+    out.headers["Content-Disposition"] = "attachment; filename=informe.csv"
+    out.headers["Content-type"] = "text/csv; charset=utf-8"
+    return out
 
 # ---------- CLIENTES ----------
 @app.route("/clientes")
@@ -356,8 +404,8 @@ def clientes():
     cur = conn.cursor()
     if q:
         cur.execute(
-            f"SELECT * FROM clientes WHERE nombre LIKE {qmark()} OR empresa LIKE {qmark()} ORDER BY id DESC",
-            (f"%{q}%", f"%{q}%")
+            f"SELECT * FROM clientes WHERE nombre LIKE {qmark()} OR empresa LIKE {qmark()} OR direccion LIKE {qmark()} ORDER BY id DESC",
+            (f"%{q}%", f"%{q}%", f"%{q}%")
         )
     else:
         cur.execute("SELECT * FROM clientes ORDER BY id DESC")
@@ -374,10 +422,12 @@ def cliente_nuevo():
         conn = get_db()
         cur = conn.cursor()
         cur.execute(
-            f"""INSERT INTO clientes (nombre,email,telefono,empresa,nif,notas)
-                VALUES ({qmark()},{qmark()},{qmark()},{qmark()},{qmark()},{qmark()})""",
+            f"""INSERT INTO clientes (nombre,email,telefono,empresa,nif,direccion,lat,lng,notas)
+                VALUES ({qmark()},{qmark()},{qmark()},{qmark()},{qmark()},{qmark()},{qmark()},{qmark()},{qmark()})""",
             (data["nombre"], data.get("email"), data.get("telefono"),
-             data.get("empresa"), data.get("nif"), data.get("notas"))
+             data.get("empresa"), data.get("nif"),
+             data.get("direccion"), data.get("lat") or None, data.get("lng") or None,
+             data.get("notas"))
         )
         conn.commit()
         conn.close()
@@ -400,9 +450,12 @@ def cliente_editar(cid):
         data = request.form
         cur.execute(
             f"""UPDATE clientes SET nombre={qmark()},email={qmark()},telefono={qmark()},
-                empresa={qmark()},nif={qmark()},notas={qmark()} WHERE id={qmark()}""",
+                empresa={qmark()},nif={qmark()},direccion={qmark()},lat={qmark()},lng={qmark()},notas={qmark()}
+                WHERE id={qmark()}""",
             (data["nombre"], data.get("email"), data.get("telefono"),
-             data.get("empresa"), data.get("nif"), data.get("notas"), cid)
+             data.get("empresa"), data.get("nif"),
+             data.get("direccion"), data.get("lat") or None, data.get("lng") or None,
+             data.get("notas"), cid)
         )
         conn.commit()
         conn.close()
@@ -429,13 +482,24 @@ ESTADOS = ["nuevo", "en_negociacion", "ganado", "perdido"]
 @app.route("/ventas")
 @login_required
 def ventas():
-    conn = get_db()
-    cur = conn.cursor()
-    cur.execute("""
+    estado = request.args.get("estado", "").strip()
+    cliente = request.args.get("cliente", "").strip()
+    sql = """
         SELECT v.*, c.nombre AS cliente FROM ventas v
         JOIN clientes c ON c.id = v.cliente_id
-        ORDER BY v.id DESC
-    """)
+        WHERE 1=1
+    """
+    params = []
+    if estado:
+        sql += f" AND v.estado = {qmark()}"
+        params.append(estado)
+    if cliente:
+        sql += f" AND c.nombre LIKE {qmark()}"
+        params.append(f"%{cliente}%")
+    sql += " ORDER BY v.id DESC"
+    conn = get_db()
+    cur = conn.cursor()
+    cur.execute(sql, tuple(params))
     rows = cur.fetchall()
     conn.close()
     return render_template("ventas.html", ventas=rows, estados=ESTADOS)
@@ -515,10 +579,12 @@ def clientes_export_csv():
     si = StringIO()
     si.write("\ufeff")
     cw = csv.writer(si)
-    cw.writerow(["ID", "Nombre", "Email", "Teléfono", "Empresa", "NIF", "Notas", "Creado"])
+    cw.writerow(["ID", "Nombre", "Email", "Teléfono", "Empresa", "NIF", "Dirección", "Lat", "Lng", "Notas", "Creado"])
     for r in rows:
         cw.writerow([r["id"], r["nombre"], r["email"] or "", r["telefono"] or "",
-                     r["empresa"] or "", r["nif"] or "", r["notas"] or "", r["creado"]])
+                     r["empresa"] or "", r["nif"] or "", r["direccion"] or "",
+                     r["lat"] if r["lat"] is not None else "", r["lng"] if r["lng"] is not None else "",
+                     r["notas"] or "", r["creado"]])
     out = make_response(si.getvalue())
     out.headers["Content-Disposition"] = "attachment; filename=clientes.csv"
     out.headers["Content-type"] = "text/csv; charset=utf-8"
@@ -565,10 +631,10 @@ def clientes_import_csv():
         if not nombre:
             continue
         cur.execute(
-            f"""INSERT INTO clientes (nombre,email,telefono,empresa,nif,notas)
-                VALUES ({qmark()},{qmark()},{qmark()},{qmark()},{qmark()},{qmark()})""",
+            f"""INSERT INTO clientes (nombre,email,telefono,empresa,nif,direccion,notas)
+                VALUES ({qmark()},{qmark()},{qmark()},{qmark()},{qmark()},{qmark()},{qmark()})""",
             (nombre, row.get("Email"), row.get("Teléfono"), row.get("Empresa"),
-             row.get("NIF"), row.get("Notas"))
+             row.get("NIF"), row.get("Dirección"), row.get("Notas"))
         )
         inserted += 1
     conn.commit()
@@ -586,7 +652,7 @@ def venta_pdf(vid):
     conn = get_db()
     cur = conn.cursor()
     cur.execute(f"""
-        SELECT v.*, c.nombre AS cliente, c.email, c.empresa, c.nif
+        SELECT v.*, c.nombre AS cliente, c.email, c.empresa, c.nif, c.direccion
         FROM ventas v JOIN clientes c ON c.id = v.cliente_id
         WHERE v.id = {qmark()}
     """, (vid,))

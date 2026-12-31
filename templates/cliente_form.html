@@ -7,8 +7,69 @@
   <label>Teléfono</label><input name="telefono" value="{{ cliente['telefono'] if cliente else '' }}">
   <label>Empresa</label><input name="empresa" value="{{ cliente['empresa'] if cliente else '' }}">
   <label>NIF/CIF</label><input name="nif" value="{{ cliente['nif'] if cliente else '' }}">
+
+  <label>Dirección</label>
+  <input id="direccion" name="direccion" placeholder="Escribe para buscar dirección..."
+         value="{{ cliente['direccion'] if cliente else '' }}" autocomplete="off">
+  <input type="hidden" id="lat" name="lat" value="{{ cliente['lat'] if cliente and cliente['lat'] is not none else '' }}">
+  <input type="hidden" id="lng" name="lng" value="{{ cliente['lng'] if cliente and cliente['lng'] is not none else '' }}">
+  <div id="sugerencias" style="background:#fff;border:1px solid #ddd;border-radius:4px;margin-top:4px;display:none;max-height:200px;overflow-y:auto;"></div>
+
   <label>Notas</label><textarea name="notas">{{ cliente['notas'] if cliente else '' }}</textarea>
   <p><button class="btn">Guardar</button>
      <a class="btn btn-secondary" href="{{ url_for('clientes') }}">Cancelar</a></p>
 </form>
+
+<script>
+(function() {
+  const input = document.getElementById('direccion');
+  const latInput = document.getElementById('lat');
+  const lngInput = document.getElementById('lng');
+  const lista = document.getElementById('sugerencias');
+  let timer = null;
+
+  input.addEventListener('input', function() {
+    clearTimeout(timer);
+    const q = input.value.trim();
+    if (q.length < 3) { lista.style.display = 'none'; return; }
+    timer = setTimeout(() => buscar(q), 400);
+  });
+
+  function buscar(q) {
+    fetch('https://photon.komoot.io/api/?q=' + encodeURIComponent(q) + '&limit=5')
+      .then(r => r.json())
+      .then(data => {
+        lista.innerHTML = '';
+        if (!data.features || data.features.length === 0) {
+          lista.style.display = 'none';
+          return;
+        }
+        data.features.forEach(f => {
+          const p = f.properties;
+          const partes = [p.name, p.street, p.housenumber, p.postcode, p.city, p.country].filter(Boolean);
+          const texto = partes.join(', ');
+          const div = document.createElement('div');
+          div.textContent = texto;
+          div.style.cssText = 'padding:8px 10px;cursor:pointer;border-bottom:1px solid #eee;';
+          div.onmouseover = () => div.style.background = '#f0f0f0';
+          div.onmouseout = () => div.style.background = '#fff';
+          div.onclick = () => {
+            input.value = texto;
+            const coords = f.geometry.coordinates;
+            lngInput.value = coords[0];
+            latInput.value = coords[1];
+            lista.style.display = 'none';
+          };
+          lista.appendChild(div);
+        });
+        lista.style.display = 'block';
+      })
+      .catch(() => { lista.style.display = 'none'; });
+  }
+
+  document.addEventListener('click', function(e) {
+    if (e.target !== input && e.target !== lista) lista.style.display = 'none';
+  });
+})();
+</script>
 {% endblock %}
