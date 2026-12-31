@@ -677,6 +677,13 @@ def ensure_db():
         except Exception as e:
             app.logger.exception("Error inicializando DB: %s", e)
 
+# Crear tablas y admin por defecto al importar la app (Gunicorn no ejecuta __main__)
+with app.app_context():
+    try:
+        init_db()
+    except Exception as e:
+        print("Aviso: no se pudo inicializar la BD al arrancar:", e)
+
 if __name__ == "__main__":
     init_db()
     app.run(debug=True)
