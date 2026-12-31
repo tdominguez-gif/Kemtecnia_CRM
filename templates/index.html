@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>Panel</h1>
+<div class="grid">
+  <div class="card"><strong>Clientes</strong><div style="font-size:2em">{{ total_clientes }}</div></div>
+  <div class="card"><strong>Ventas</strong><div style="font-size:2em">{{ total_ventas }}</div></div>
+  <div class="card"><strong>Importe ganado</strong><div style="font-size:2em">{{ '%.2f'|format(importe_total) }} €</div></div>
+</div>
+
+<h2>Ventas por estado</h2>
+<canvas id="graficoEstados" style="max-width:500px;margin-bottom:20px"></canvas>
+
+<table>
+  <tr><th>Estado</th><th>Nº</th><th>Total</th></tr>
+  {% for r in por_estado %}
+    <tr><td>{{ r['estado'] }}</td><td>{{ r['n'] }}</td><td>{{ '%.2f'|format(r['total']) }} €</td></tr>
+  {% endfor %}
+</table>
+
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script>
+  const labels = [{% for r in por_estado %}"{{ r['estado'] }}",{% endfor %}];
+  const valores = [{% for r in por_estado %}{{ r['n'] }},{% endfor %}];
+  new Chart(document.getElementById('graficoEstados'), {
+    type: 'bar',
+    data: { labels, datasets: [{ label: 'Nº de ventas', data: valores,
+            backgroundColor: ['#0984e3','#00b894','#fdcb6e','#d63031'] }] }
+  });
+</script>
+{% endblock %}

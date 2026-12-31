@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>Informe de ventas</h1>
+
+<h2>Ventas por cliente</h2>
+<table>
+  <tr><th>Cliente</th><th>Nº ventas</th><th>Total</th></tr>
+  {% for r in por_cliente %}
+    <tr>
+      <td>{{ r['nombre'] }}</td>
+      <td>{{ r['n'] }}</td>
+      <td>{{ '%.2f'|format(r['total']) }} €</td>
+    </tr>
+  {% endfor %}
+</table>
+
+<h2 style="margin-top:24px">Todas las ventas</h2>
+<table>
+  <tr><th>Fecha</th><th>Cliente</th><th>Concepto</th><th>Importe</th><th>Estado</th></tr>
+  {% for v in ventas %}
+    <tr>
+      <td>{{ v['fecha'] }}</td>
+      <td>{{ v['cliente'] }}</td>
+      <td>{{ v['concepto'] }}</td>
+      <td>{{ '%.2f'|format(v['importe']) }} €</td>
+      <td>{{ v['estado'] }}</td>
+    </tr>
+  {% endfor %}
+</table>
+{% endblock %}

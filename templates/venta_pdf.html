@@ -1,0 +1,27 @@
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <style>
+    @page { size: A4; margin: 15mm; }
+    body { font-family: Arial, sans-serif; font-size: 12px; }
+    h1 { font-size: 22px; }
+    table { width: 100%; border-collapse: collapse; margin-top: 20px; }
+    td, th { border: 1px solid #ccc; padding: 6px; }
+    .right { text-align: right; }
+  </style>
+</head>
+<body>
+  <h1>Factura / Presupuesto #{{ venta.id }}</h1>
+  <p><strong>Fecha:</strong> {{ venta.fecha }}</p>
+  <p><strong>Cliente:</strong> {{ venta.cliente }}</p>
+  {% if venta.nif %}<p><strong>NIF:</strong> {{ venta.nif }}</p>{% endif %}
+  {% if venta.empresa %}<p><strong>Empresa:</strong> {{ venta.empresa }}</p>{% endif %}
+  <table>
+    <tr><th>Concepto</th><th class="right">Importe</th></tr>
+    <tr><td>{{ venta.concepto }}</td><td class="right">{{ '%.2f'|format(venta.importe) }} €</td></tr>
+  </table>
+  <p><strong>Estado:</strong> {{ venta.estado }}</p>
+  {% if venta.notas %}<p><strong>Notas:</strong> {{ venta.notas }}</p>{% endif %}
+</body>
+</html>

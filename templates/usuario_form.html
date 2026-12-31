@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>{{ 'Editar' if usuario else 'Nuevo' }} usuario</h1>
+<form method="post" style="max-width:400px">
+  {% if not usuario %}
+  <label>Usuario*</label><input name="username" required>
+  {% else %}
+  <p><strong>Usuario:</strong> {{ usuario['username'] }}</p>
+  {% endif %}
+  <label>Rol</label>
+  <select name="rol">
+    {% for r in roles %}
+      <option value="{{ r }}" {% if usuario and usuario['rol'] == r %}selected{% endif %}>{{ r }}</option>
+    {% endfor %}
+  </select>
+  <label>{{ 'Nueva contraseña (opcional)' if usuario else 'Contraseña*' }}</label>
+  <input name="password" type="password" {% if not usuario %}required{% endif %}>
+  <p><button class="btn">Guardar</button>
+     <a class="btn btn-secondary" href="{{ url_for('usuarios') }}">Cancelar</a></p>
+</form>
+{% endblock %}

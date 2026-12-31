@@ -1,0 +1,43 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>Clientes</h1>
+{% if current_user.rol in ['admin', 'vendedor'] %}
+<a class="btn" href="{{ url_for('cliente_nuevo') }}">+ Nuevo cliente</a>
+{% endif %}
+<a class="btn btn-secondary" href="{{ url_for('clientes_export_csv') }}">Exportar CSV</a>
+
+<form class="search" method="get" action="{{ url_for('clientes') }}">
+  <input name="q" value="{{ q }}" placeholder="Buscar por nombre o empresa" style="max-width:300px">
+  <button class="btn btn-secondary">Buscar</button>
+</form>
+
+{% if current_user.rol in ['admin', 'vendedor'] %}
+<form method="post" action="{{ url_for('clientes_import_csv') }}" enctype="multipart/form-data" class="search">
+  <input type="file" name="file" accept=".csv" style="max-width:300px">
+  <button class="btn btn-secondary">Importar CSV</button>
+</form>
+{% endif %}
+
+<table style="margin-top:12px">
+  <tr><th>Nombre</th><th>Email</th><th>Teléfono</th><th>Empresa</th><th>NIF</th><th></th></tr>
+  {% for c in clientes %}
+    <tr>
+      <td>{{ c['nombre'] }}</td>
+      <td>{{ c['email'] or '' }}</td>
+      <td>{{ c['telefono'] or '' }}</td>
+      <td>{{ c['empresa'] or '' }}</td>
+      <td>{{ c['nif'] or '' }}</td>
+      <td>
+        {% if current_user.rol in ['admin', 'vendedor'] %}
+        <a class="btn btn-secondary" href="{{ url_for('cliente_editar', cid=c['id']) }}">Editar</a>
+        {% endif %}
+        {% if current_user.rol == 'admin' %}
+        <form method="post" action="{{ url_for('cliente_borrar', cid=c['id']) }}" style="display:inline">
+          <button class="btn btn-danger" onclick="return confirm('¿Borrar?')">Borrar</button>
+        </form>
+        {% endif %}
+      </td>
+    </tr>
+  {% endfor %}
+</table>
+{% endblock %}

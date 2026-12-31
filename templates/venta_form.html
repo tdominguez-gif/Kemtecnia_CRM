@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>{{ 'Editar' if venta else 'Nueva' }} venta</h1>
+<form method="post">
+  <label>Cliente*</label>
+  <select name="cliente_id" required>
+    {% for c in clientes %}
+      <option value="{{ c['id'] }}" {% if venta and venta['cliente_id'] == c['id'] %}selected{% endif %}>{{ c['nombre'] }}</option>
+    {% endfor %}
+  </select>
+  <label>Concepto*</label><input name="concepto" required value="{{ venta['concepto'] if venta else '' }}">
+  <label>Importe</label><input name="importe" type="number" step="0.01" value="{{ venta['importe'] if venta else 0 }}">
+  <label>Estado</label>
+  <select name="estado">
+    {% for e in estados %}
+      <option value="{{ e }}" {% if venta and venta['estado'] == e %}selected{% endif %}>{{ e }}</option>
+    {% endfor %}
+  </select>
+  <label>Notas</label><textarea name="notas">{{ venta['notas'] if venta else '' }}</textarea>
+  <p><button class="btn">Guardar</button>
+     <a class="btn btn-secondary" href="{{ url_for('ventas') }}">Cancelar</a></p>
+</form>
+{% endblock %}

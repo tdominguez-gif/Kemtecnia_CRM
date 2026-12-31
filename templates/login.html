@@ -1,0 +1,10 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>Iniciar sesión</h1>
+<form method="post" style="max-width:400px">
+  <label>Usuario</label><input name="username" required>
+  <label>Contraseña</label><input name="password" type="password" required>
+  <p><button class="btn">Entrar</button></p>
+</form>
+<p style="color:#666;font-size:0.9em">Por defecto: admin / admin</p>
+{% endblock %}

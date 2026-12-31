@@ -1,0 +1,32 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>Ventas</h1>
+{% if current_user.rol in ['admin', 'vendedor'] %}
+<a class="btn" href="{{ url_for('venta_nueva') }}">+ Nueva venta</a>
+{% endif %}
+<a class="btn btn-secondary" href="{{ url_for('ventas_export_csv') }}">Exportar CSV</a>
+
+<table style="margin-top:12px">
+  <tr><th>Cliente</th><th>Concepto</th><th>Importe</th><th>Estado</th><th>Fecha</th><th></th></tr>
+  {% for v in ventas %}
+    <tr>
+      <td>{{ v['cliente'] }}</td>
+      <td>{{ v['concepto'] }}</td>
+      <td>{{ '%.2f'|format(v['importe']) }} €</td>
+      <td>{{ v['estado'] }}</td>
+      <td>{{ v['fecha'] }}</td>
+      <td>
+        {% if current_user.rol in ['admin', 'vendedor'] %}
+        <a class="btn btn-secondary" href="{{ url_for('venta_editar', vid=v['id']) }}">Editar</a>
+        {% endif %}
+        <a class="btn btn-secondary" href="{{ url_for('venta_pdf', vid=v['id']) }}" target="_blank">PDF</a>
+        {% if current_user.rol == 'admin' %}
+        <form method="post" action="{{ url_for('venta_borrar', vid=v['id']) }}" style="display:inline">
+          <button class="btn btn-danger" onclick="return confirm('¿Borrar?')">Borrar</button>
+        </form>
+        {% endif %}
+      </td>
+    </tr>
+  {% endfor %}
+</table>
+{% endblock %}
