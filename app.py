@@ -47,6 +47,14 @@ def get_db():
 def qmark():
     return "%s" if USE_PG else "?"
 
+def scalar(row):
+    """Devuelve el primer valor de una fila, funcione con sqlite3.Row, tuple o dict."""
+    if row is None:
+        return 0
+    if isinstance(row, dict):
+        return list(row.values())[0]
+    return row[0]
+
 def init_db():
     conn = get_db()
     cur = conn.cursor()
@@ -117,8 +125,7 @@ def init_db():
         )
     """)
     cur.execute("SELECT COUNT(*) AS count FROM usuarios")
-    row = cur.fetchone()
-    count = row["count"] if isinstance(row, dict) else row[0]
+    count = scalar(cur.fetchone())
     if count == 0:
         cur.execute(
             "INSERT INTO usuarios (username, password_hash, rol) VALUES (%s,%s,%s)" if USE_PG
@@ -319,11 +326,11 @@ def index():
     conn = get_db()
     cur = conn.cursor()
     cur.execute("SELECT COUNT(*) FROM clientes")
-    total_clientes = cur.fetchone()[0]
+    total_clientes = scalar(cur.fetchone())
     cur.execute("SELECT COUNT(*) FROM ventas")
-    total_ventas = cur.fetchone()[0]
+    total_ventas = scalar(cur.fetchone())
     cur.execute("SELECT COALESCE(SUM(importe),0) FROM ventas WHERE estado='ganado'")
-    importe_total = cur.fetchone()[0]
+    importe_total = scalar(cur.fetchone())
     cur.execute("SELECT estado, COUNT(*) as n, COALESCE(SUM(importe),0) as total FROM ventas GROUP BY estado")
     por_estado = cur.fetchall()
     cur.execute("""
