@@ -118,7 +118,7 @@ def init_db():
     """)
     cur.execute("SELECT COUNT(*) AS count FROM usuarios")
     row = cur.fetchone()
-count = row["count"] if isinstance(row, dict) else row[0]
+    count = row["count"] if isinstance(row, dict) else row[0]
     if count == 0:
         cur.execute(
             "INSERT INTO usuarios (username, password_hash, rol) VALUES (%s,%s,%s)" if USE_PG
